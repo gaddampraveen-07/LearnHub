@@ -41,7 +41,7 @@ export const Footer = () => {
                 <Link to="/bookmarks" className="hover:text-indigo-600 transition-colors">Saved Bookmarks</Link>
               </li>
               <li>
-                <span className="text-slate-400 cursor-not-allowed">Certificates (Coming Soon)</span>
+                <Link to="/profile" className="hover:text-indigo-600 transition-colors">Account Settings</Link>
               </li>
             </ul>
           </div>

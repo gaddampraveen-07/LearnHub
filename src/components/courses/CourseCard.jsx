@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../common/Badge';
 import { ProgressBar } from '../common/ProgressBar';
 import { 
@@ -15,12 +16,14 @@ import {
 
 export const CourseCard = ({ course, showProgress = false }) => {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const { 
     isEnrolled, 
     isBookmarked, 
     toggleBookmark, 
     calculateCourseProgress,
-    lastAccessedLessons 
+    lastAccessedLessons,
+    showToast
   } = useApp();
 
   const enrolled = isEnrolled(course.id);
@@ -34,6 +37,11 @@ export const CourseCard = ({ course, showProgress = false }) => {
   const handleBookmarkClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!isAuthenticated) {
+      showToast('Please sign in to bookmark courses.', 'info');
+      navigate('/login', { state: { from: { pathname: `/courses/${course.id}` } } });
+      return;
+    }
     toggleBookmark(course.id);
   };
 

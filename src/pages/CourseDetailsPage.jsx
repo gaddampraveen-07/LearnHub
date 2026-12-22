@@ -1,6 +1,7 @@
 import React from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { CourseCurriculum } from '../components/courses/CourseCurriculum';
 import { Badge } from '../components/common/Badge';
 import { ProgressBar } from '../components/common/ProgressBar';
@@ -21,6 +22,8 @@ import {
 export const CourseDetailsPage = () => {
   const { courseId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated } = useAuth();
   const { 
     getCourseById, 
     isEnrolled, 
@@ -28,7 +31,8 @@ export const CourseDetailsPage = () => {
     isBookmarked, 
     toggleBookmark,
     calculateCourseProgress,
-    lastAccessedLessons
+    lastAccessedLessons,
+    showToast
   } = useApp();
 
   const course = getCourseById(courseId);
@@ -57,10 +61,21 @@ export const CourseDetailsPage = () => {
   const targetLessonId = lastAccessedLessons[course.id] || firstLessonId;
 
   const handleEnroll = () => {
-    const success = enrollCourse(course.id);
-    if (success && firstLessonId) {
-      // Promptly navigate or stay on page with updated state
+    if (!isAuthenticated) {
+      showToast('Please sign in to enroll in this course.', 'info');
+      navigate('/login', { state: { from: location } });
+      return;
     }
+    enrollCourse(course.id);
+  };
+
+  const handleBookmark = () => {
+    if (!isAuthenticated) {
+      showToast('Please sign in to bookmark courses.', 'info');
+      navigate('/login', { state: { from: location } });
+      return;
+    }
+    toggleBookmark(course.id);
   };
 
   return (
@@ -193,7 +208,7 @@ export const CourseDetailsPage = () => {
                   )}
 
                   <button
-                    onClick={() => toggleBookmark(course.id)}
+                    onClick={handleBookmark}
                     className={`w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold border transition-colors ${
                       bookmarked
                         ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'

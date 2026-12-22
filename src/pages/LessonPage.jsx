@@ -1,19 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, Link, Navigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { LessonSidebar } from '../components/learning/LessonSidebar';
 import { LessonContent } from '../components/learning/LessonContent';
 import { getAdjacentLessons, findLesson } from '../utils/progress';
-import { Menu, BookOpen, AlertCircle, ArrowLeft } from 'lucide-react';
+import { Menu, AlertCircle, Loader2, Lock } from 'lucide-react';
 
 export const LessonPage = () => {
   const { courseId, lessonId } = useParams();
-  const navigate = useNavigate();
-  const { 
-    getCourseById, 
-    recordLessonAccess, 
-    isEnrolled, 
-    enrollCourse 
+  const location = useLocation();
+  const { isAuthenticated, isLoading } = useAuth();
+  const {
+    getCourseById,
+    recordLessonAccess,
+    isEnrolled,
+    enrollCourse,
   } = useApp();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -21,20 +23,29 @@ export const LessonPage = () => {
   const course = getCourseById(courseId);
   const currentLesson = course ? findLesson(course, lessonId) : null;
 
-  // Auto enroll if user navigated directly into a lesson so progress can be tracked
+  // Auto-enroll signed-in users entering a lesson so progress tracks cleanly
   useEffect(() => {
-    if (course && !isEnrolled(course.id)) {
+    if (isAuthenticated && course && currentLesson && !isEnrolled(course.id)) {
       enrollCourse(course.id);
     }
-  }, [course, isEnrolled, enrollCourse]);
+  }, [isAuthenticated, course, currentLesson, isEnrolled, enrollCourse]);
 
-  // Record access to this lesson
+  // Record access to this lesson for signed-in users
   useEffect(() => {
-    if (course && currentLesson) {
+    if (isAuthenticated && course && currentLesson) {
       recordLessonAccess(course.id, currentLesson.id);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [course, currentLesson, recordLessonAccess]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [isAuthenticated, course, currentLesson, recordLessonAccess]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-slate-500">
+        <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+        <p className="text-sm font-medium">Loading lesson...</p>
+      </div>
+    );
+  }
 
   if (!course) {
     return (
@@ -50,7 +61,6 @@ export const LessonPage = () => {
   }
 
   if (!currentLesson) {
-    // If lesson id doesn't match, fallback to first lesson of course
     const firstLesson = course.sections?.[0]?.lessons?.[0];
     if (firstLesson) {
       return (
@@ -67,11 +77,34 @@ export const LessonPage = () => {
     }
   }
 
+  // Gate non-preview lessons behind authentication
+  if (!isAuthenticated && !currentLesson.isPreview) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
   const { prevLesson, nextLesson } = getAdjacentLessons(course, currentLesson.id);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      
+      {/* Subtle banner when viewing a free preview as a guest */}
+      {!isAuthenticated && currentLesson.isPreview && (
+        <div className="bg-slate-900 text-slate-100 px-4 py-2.5 text-xs sm:text-sm border-b border-slate-800">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-slate-300">
+              <Lock className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <span>You’re viewing a free preview. Sign in to enroll and save your progress.</span>
+            </span>
+            <Link
+              to="/login"
+              state={{ from: location }}
+              className="font-semibold text-indigo-300 hover:text-white underline underline-offset-2"
+            >
+              Sign in
+            </Link>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Top Sub-Header */}
       <div className="lg:hidden sticky top-16 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shadow-subtle">
         <button
@@ -89,7 +122,6 @@ export const LessonPage = () => {
 
       {/* Main Learning Workspace */}
       <div className="flex-1 flex w-full">
-        {/* Sidebar Component */}
         <LessonSidebar
           course={course}
           currentLessonId={currentLesson.id}
@@ -97,7 +129,6 @@ export const LessonPage = () => {
           onClose={() => setSidebarOpen(false)}
         />
 
-        {/* Lesson View Area */}
         <main className="flex-1 min-w-0 bg-slate-50">
           <LessonContent
             course={course}
@@ -107,8 +138,6 @@ export const LessonPage = () => {
           />
         </main>
       </div>
-
     </div>
   );
 };
-

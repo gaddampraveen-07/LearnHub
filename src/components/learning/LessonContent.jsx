@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
+import { useAuth } from '../../context/AuthContext';
 import { VideoPlayer } from './VideoPlayer';
 import { CourseCompletionModal } from './CourseCompletionModal';
 import { Badge } from '../common/Badge';
@@ -18,6 +19,8 @@ import {
 
 export const LessonContent = ({ course, currentLesson, prevLesson, nextLesson }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated } = useAuth();
   const { 
     isLessonCompleted, 
     toggleLessonCompletion, 
@@ -31,7 +34,14 @@ export const LessonContent = ({ course, currentLesson, prevLesson, nextLesson })
   const completed = isLessonCompleted(course.id, currentLesson.id);
 
   const handleToggleComplete = () => {
-    toggleLessonCompletion(course.id, currentLesson.id);
+    if (!isAuthenticated) {
+      showToast('Sign in to track your lesson progress.', 'info');
+      navigate('/login', { state: { from: location } });
+      return;
+    }
+
+    const updated = toggleLessonCompletion(course.id, currentLesson.id);
+    if (!updated) return;
     
     // Check if toggling to complete makes the course 100% complete
     const wasCompleted = completed;
